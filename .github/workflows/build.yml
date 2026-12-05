@@ -1,0 +1,44 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform
+        run: |
+          mkdir -p /tmp/bak
+          cp pubspec.yaml /tmp/bak/pubspec.yaml
+          cp -r lib /tmp/bak/lib
+          flutter create --platforms=android --project-name cucumber_calc --org com.cucumber.calc .
+          cp /tmp/bak/pubspec.yaml pubspec.yaml
+          cp -r /tmp/bak/lib/. lib/
+          rm -rf test analysis_options.yaml
+          sed -i 's/android:label="[^"]*"/android:label="حاسبة الخيار"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build arm64 release APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cucumber-calc-arm64
+          path: build/app/outputs/flutter-apk/app-release.apk
